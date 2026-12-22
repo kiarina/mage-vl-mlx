@@ -23,7 +23,7 @@ webui = [
 fixtures = [
     "torch==2.13.0",
     "torchvision==0.28.0",
-    "transformers==5.15.1",
+    "transformers==5.25.0",
     "accelerate==1.14.0",
     "opencv-python>=4.8",
     "safetensors>=0.4",
