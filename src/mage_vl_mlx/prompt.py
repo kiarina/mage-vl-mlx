@@ -40,7 +40,9 @@ class PromptBuilder:
         from tokenizers import Tokenizer
 
         path = Path(checkpoint_dir)
-        self.tokenizer = Tokenizer.from_file(str(path / "tokenizer.json"))
+        tokenizer = Tokenizer.from_file(str(path / "tokenizer.json"))
+        # tokenizers 1.0 moved encode/decode to the object compile() returns.
+        self.tokenizer = tokenizer.compile() if hasattr(tokenizer, "compile") else tokenizer
         template = (path / "chat_template.jinja").read_text()
         # keep_trailing_newline matters: the template's final newline is part
         # of the prompt the model was trained on.

@@ -26,9 +26,9 @@ implementation in float32.
 
 | What | Verified against the official implementation |
 |---|---|
-| Static images | Weight keys 696/696; vision tower to 1.6e-05 relative error; greedy output identical on 3 images |
+| Static images | Weight keys 696/696; vision tower to 1.4e-05 relative error; greedy output identical on 3 images |
 | Frame-sampled video | Preprocessing bit-identical; greedy output identical on 3 clips |
-| Proactive streaming gate | Mamba mixer to 4.4e-07 (bar: 1.0e-5); speak/silent timeline identical — with one caveat about the reference, below |
+| Proactive streaming gate | Mamba mixer to 4.5e-07 (bar: 1.0e-5); speak/silent timeline identical — with one caveat about the reference, below |
 | Codec-native sparse video | Selected patches and pixel values bit-identical; greedy output identical |
 
 "Matches in float32" is the operative phrase: bfloat16 is the deployment
@@ -222,12 +222,12 @@ Against float32 CPU fixtures (3 images, greedy 64 tokens):
 
 | Image | vision rel err | vision cosine | greedy |
 |---|---:|---:|---:|
-| objects | 1.56e-05 | 1.000000 | 64/64 |
-| ocr | 1.15e-05 | 1.000000 | 64/64 |
-| street_scene | 8.93e-06 | 1.000000 | 64/64 |
+| objects | 1.44e-05 | 1.000000 | 64/64 |
+| ocr | 1.07e-05 | 1.000000 | 64/64 |
+| street_scene | 7.70e-06 | 1.000000 | 64/64 |
 
 Against bfloat16 MPS fixtures the same code diverges (vision cosine
-0.9988–0.9992, greedy 7–61 of 64). The logic is identical, so this is
+0.9988–0.9992, greedy 14–64 of 64). The logic is identical, so this is
 accumulated bfloat16 rounding differing between MLX and PyTorch-MPS
 kernels — PyTorch's own CPU/MPS bf16 gap on this model is cosine 0.99953.
 Compare in float32; treat bfloat16 as the deployment precision.
@@ -247,9 +247,9 @@ matches on all three in float32.
 
 | Video | preprocess | vision rel err | greedy |
 |---|---|---:|---:|
-| pan_objects | bit-exact | 3.61e-04 | 64/64 |
-| street_ocr | bit-exact | 1.82e-05 | 64/64 |
-| faces_odd (resized) | bit-exact | 8.89e-06 | 64/64 |
+| pan_objects | bit-exact | 6.65e-05 | 64/64 |
+| street_ocr | bit-exact | 8.31e-06 | 64/64 |
+| faces_odd (resized) | bit-exact | 7.27e-06 | 64/64 |
 
 Two details a port has to get right, both verified here:
 
@@ -276,7 +276,7 @@ EPFE token, runs a Mamba1 SSM, and classifies every step silent/speak with a
 
 Against float32 fixtures on four 8-frame clips, the mixer — fed the
 reference's own input, which is what the gate threshold is about — matches to
-**2.7e-07..4.4e-07 max abs**, against a 1.0e-5 bar, and the speak/silent
+**2.7e-07..4.5e-07 max abs**, against a 1.0e-5 bar, and the speak/silent
 timeline matches on all four.
 
 **Caveat on the reference.** mamba-ssm cannot be installed on macOS: its
@@ -380,17 +380,15 @@ against that environment. Moving them is a re-measurement, not a dependency
 bump: the fixtures have to be regenerated and every `scripts/check_*.py` rerun
 before the numbers still mean anything.
 
-`accelerate` is currently subject to GHSA-4j2p-28q2-5m79 (CVE-2026-69112, path
-traversal and denial of service through sharded checkpoint `weight_map` entries).
-It has no patched release: the advisory covers every version up to and including
-1.14.0, which is the pin. The affected calls load checkpoints, and this group only
-ever loads the revision-pinned weights named above, to regenerate fixtures.
+`torch` stays at 2.13.0 on purpose. Against fixtures from torch 2.16.0 every greedy
+output, timeline, and preprocessing result still matches, but the vision relative
+error grows to 3.3e-05 on `objects`, above the table in this README.
 
-One side effect is worth knowing: `transformers==5.15.1` requires
-`tokenizers>=0.22.0,<=0.23.0`, and 0.23.0 was never published, so the resolved
-`tokenizers` in `uv.lock` stops at 0.22.2. The port itself declares only
-`tokenizers>=0.20`, so installing this package gets you the current release —
-0.23.2 produces identical prompt token ids, so the two agree in practice.
+One side effect is worth knowing: `transformers==5.27.1` requires
+`tokenizers>=0.23.1,<0.24.0`, so the resolved `tokenizers` in `uv.lock` stops at
+0.23.3. The port itself declares only `tokenizers>=0.20`, so installing this package
+gets you the current release — 1.0.1 produces identical prompt token ids, so the two
+agree in practice.
 
 ## Fixtures
 
